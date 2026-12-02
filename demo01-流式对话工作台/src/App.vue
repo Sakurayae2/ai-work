@@ -1,815 +1,428 @@
 <template>
-  <div class="chat-app">
-    <!-- 侧边栏 -->
-    <aside class="sidebar">
-      <button class="new-chat-btn" @click="newChat">
-        <span class="plus">+</span> 新对话
-      </button>
-
-      <div class="history">
-        <div
-          v-for="conv in conversations"
-          :key="conv.id"
-          class="history-item"
-          :class="{ active: conv.id === activeConvId }"
-          @click="switchConv(conv.id)"
-        >
-          <span class="history-title" v-if="editingConvId !== conv.id">
-            {{ conv.title }}
-          </span>
-          <input
-            v-else
-            class="rename-input"
-            v-model="renameText"
-            @keydown.enter.prevent="commitRename(conv.id)"
-            @keydown.esc="cancelRename"
-            @blur="commitRename(conv.id)"
-            ref="renameInputRef"
-          />
-          <div class="history-actions" @click.stop>
-            <button class="mini-btn" title="重命名" @click="startRename(conv)">✎</button>
-            <button class="mini-btn" title="删除" @click="deleteConv(conv.id)">🗑</button>
+  <div class="page-container">
+    <div class="left-history">
+      <div class="add-btn" @click="handleNewChat">+新建对话</div>
+      <div class="history-list">
+        <div v-for="item in historyList" :key="item.id" class="history-item">
+          <div class="history-date">{{ item.date }}</div>
+          <div v-for="message in item.messages" :key="message.id" class="history-title">
+            {{ message.title }}
           </div>
         </div>
       </div>
-
-      <div class="sidebar-footer">
-        <div class="user-avatar">U</div>
-        <span class="user-name">用户名</span>
-      </div>
-    </aside>
-
-    <!-- 主区域 -->
-    <main class="main">
-      <header class="topbar">
-        <span class="model-name">ChatGPT</span>
-        <span class="conv-title" v-if="activeConv">{{ activeConv.title }}</span>
-      </header>
-
-      <!-- 空状态 -->
-      <div v-if="!activeConv || activeConv.messages.length === 0" class="empty-state">
-        <div class="empty-logo">💬</div>
-        <h1 class="empty-title">有什么可以帮忙的？</h1>
-        <div class="suggestions">
-          <button
-            v-for="s in suggestions"
-            :key="s"
-            class="suggestion-card"
-            @click="quickSend(s)"
-          >
-            {{ s }}
-          </button>
+    </div>
+    <div class="right-content">
+      <div class="content-title">
+        <div class="title">streamChat</div>
+        <div class="mode">
+          mock模式
         </div>
       </div>
-
-      <!-- 消息区 -->
-      <div v-else class="messages" ref="scrollRef">
-        <div
-          v-for="msg in activeConv.messages"
-          :key="msg.id"
-          class="message-row"
-          :class="msg.role"
-        >
-          <div class="avatar" :class="msg.role">
-            {{ msg.role === 'user' ? 'U' : 'AI' }}
-          </div>
-
-          <div class="content">
-            <!-- 用户消息编辑态 -->
-            <div v-if="editingMsgId === msg.id" class="edit-box">
-              <textarea v-model="editText" class="edit-textarea" rows="3" ref="editRef" />
-              <div class="edit-actions">
-                <button class="btn-sm" @click="cancelEdit">取消</button>
-                <button class="btn-sm primary" @click="submitEdit(msg.id)">发送</button>
+      <div class="message-box">
+        <div class="message-list">
+          <div class="empty-container" v-if="isEmpty">
+            <div class="empty-title">
+              💬有什么可以帮忙的？
+            </div>
+            <div class="suggestions">
+              <div class="suggestion-item" v-for="item in suggestions" :key="item.id" @click="handleClickSuggestions(item.text)">
+                {{ item.text }}
               </div>
             </div>
-
-            <template v-else>
-              <div class="bubble">
-                {{ msg.content }}<span v-if="msg.streaming" class="cursor">▍</span>
+          </div>
+          <div class="messages" v-else>
+            <div class="message-item" v-for="item in messageList" :key="item.id">
+              <div v-if="item.role === 'user'" class="isUser">
+                <div class="message-content">
+                  {{ item.content }}
+                </div>
               </div>
-
-              <div class="msg-actions" v-if="!msg.streaming">
-                <button class="action-btn" @click="copyMsg(msg)">复制</button>
-                <button
-                  v-if="msg.role === 'user'"
-                  class="action-btn"
-                  @click="startEdit(msg)"
-                >
-                  编辑
-                </button>
-                <button
-                  v-if="msg.role === 'assistant'"
-                  class="action-btn"
-                  @click="regenerate(msg.id)"
-                >
-                  重新生成
-                </button>
+              <div v-else class="isAi">
+                <div class="message-content">
+                  {{ item.content }}
+                </div>
               </div>
-            </template>
+            </div>
           </div>
         </div>
-
-        <div v-if="isGenerating" class="stop-row">
-          <button class="stop-btn" @click="stopGenerating">■ 停止生成</button>
+        <div class="send-container">
+          <input v-model="inputText" ref="inputRef" @keydown.enter="handleSend" type="text" class="send-input"
+            placeholder="发送消息...">
+          <button class="send-btn">⬆</button>
         </div>
       </div>
-
-      <!-- 输入区 -->
-      <div class="input-area">
-        <div class="input-wrapper">
-          <textarea
-            v-model="input"
-            class="chat-input"
-            placeholder="发送消息……"
-            rows="1"
-            @keydown.enter.exact.prevent="send"
-            @input="autoResize"
-            ref="textareaRef"
-          />
-          <button class="send-btn" :disabled="!input.trim() || isGenerating" @click="send">
-            ↑
-          </button>
-        </div>
-        <p class="disclaimer">AI 可能会犯错，请核实重要信息。</p>
-      </div>
-    </main>
+    </div>
   </div>
 </template>
-
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, reactive } from 'vue'
+import { ref, onMounted } from 'vue'
 
-interface Message {
-  id: number
-  role: 'user' | 'assistant'
-  content: string
-  streaming?: boolean
-}
+let historyList = ref([
+  {
+    id: 1,
+    date: '2026-01-02',
+    messages: [
+      {
+        id: 11,
+        title: '你好，介绍一下你自己'
+      },
+      {
+        id: 12,
+        title: '叫阿三的和客户发开始疯狂打好看咯技术的发卡机开始发力'
+      },
+      {
+        id: 13,
+        title: 'sdf'
+      }
+    ]
+  },
+  {
+    id: 2,
+    date: '2026-01-01',
+    messages: [
+      {
+        id: 21,
+        title: '顶三个'
+      }
+    ]
+  },
+])
 
-interface Conversation {
-  id: number
-  title: string
-  messages: Message[]
-  updatedAt: number
-}
-
-const suggestions = [
-  '用通俗的话解释一下什么是闭包',
-  '帮我写一个 Vue3 的登录表单',
-  '制定一份 30 天健身计划',
-  'SQL 和 NoSQL 有什么区别？',
-]
-
-let seed = 1
-const nextId = () => seed++
-
-/* ---------------- 会话状态 ---------------- */
-const conversations = ref<Conversation[]>([])
-const activeConvId = ref<number | null>(null)
-
-const activeConv = computed(
-  () => conversations.value.find((c) => c.id === activeConvId.value) ?? null
-)
-
-/* ---------------- 输入 ---------------- */
-const input = ref('')
-const textareaRef = ref<HTMLTextAreaElement | null>(null)
-const scrollRef = ref<HTMLElement | null>(null)
-
-/* ---------------- 生成状态 ---------------- */
-const isGenerating = ref(false)
-let currentStop: (() => void) | null = null
-
-/* ---------------- 重命名 ---------------- */
-const editingConvId = ref<number | null>(null)
-const renameText = ref('')
-const renameInputRef = ref<HTMLInputElement[] | null>(null)
-
-/* ---------------- 消息编辑 ---------------- */
-const editingMsgId = ref<number | null>(null)
-const editText = ref('')
-const editRef = ref<HTMLTextAreaElement[] | null>(null)
-
-/* ---------------- 会话操作 ---------------- */
-function ensureConv(): Conversation {
-  if (activeConv.value) return activeConv.value
-  const conv: Conversation = {
-    id: nextId(),
-    title: '新对话',
-    messages: [],
-    updatedAt: Date.now(),
+let suggestions = ref([
+  {
+    id: 1,
+    text: '帮我写一篇关于人工智能的文章'
+  },
+  {
+    id: 2,
+    text: '帮我写一首关于春天的诗'
+  },
+  {
+    id: 3,
+    text: '帮我写一段关于旅行的故事'
+  },
+  {
+    id: 4,
+    text: '帮我写一段代码'
   }
-  conversations.value.unshift(conv)
-  activeConvId.value = conv.id
-  return conv
-}
+])
 
-function newChat() {
-  stopGenerating()
-  const conv: Conversation = {
-    id: nextId(),
-    title: '新对话',
-    messages: [],
-    updatedAt: Date.now(),
-  }
-  conversations.value.unshift(conv)
-  activeConvId.value = conv.id
-  input.value = ''
-  resetTextarea()
-  editingMsgId.value = null
-}
-
-function switchConv(id: number) {
-  if (id === activeConvId.value) return
-  stopGenerating()
-  editingMsgId.value = null
-  activeConvId.value = id
-  scrollToBottom(true)
-}
-
-function deleteConv(id: number) {
-  const idx = conversations.value.findIndex((c) => c.id === id)
-  if (idx === -1) return
-  conversations.value.splice(idx, 1)
-  if (activeConvId.value === id) {
-    activeConvId.value = conversations.value[0]?.id ?? null
-  }
-}
-
-function startRename(conv: Conversation) {
-  editingConvId.value = conv.id
-  renameText.value = conv.title
-  nextTick(() => renameInputRef.value?.[0]?.focus())
-}
-
-function commitRename(id: number) {
-  const conv = conversations.value.find((c) => c.id === id)
-  if (conv) {
-    const t = renameText.value.trim()
-    if (t) conv.title = t
-  }
-  editingConvId.value = null
-}
-
-function cancelRename() {
-  editingConvId.value = null
-}
-
-/* ---------------- 发送 / 流式 ---------------- */
-function send() {
-  const text = input.value.trim()
-  if (!text || isGenerating.value) return
-  const conv = ensureConv()
-
-  conv.messages.push({ id: nextId(), role: 'user', content: text })
-  if (conv.title === '新对话') {
-    conv.title = text.slice(0, 16) + (text.length > 16 ? '…' : '')
-  }
-  conv.updatedAt = Date.now()
-
-  input.value = ''
-  resetTextarea()
-  scrollToBottom(true)
-
-  const reply = MOCK_REPLY
-  streamReply(conv, reply)
-}
-
-function quickSend(text: string) {
-  input.value = text
-  send()
-}
-
-const MOCK_REPLY =
-  '这是一条模拟的流式回复，你可以看到文字会逐个出现。接入真实接口后，把 streamReply 里的模拟逻辑换成 fetch + ReadableStream，每收到一个 chunk 就追加到 reply.content 并滚动到底部即可，其余 UI 逻辑不需要改动。'
-
-/**
- * 流式打字机效果（requestAnimationFrame 按时间片输出）
- * @param conv     目标会话
- * @param fullText 完整回复文本（必传，避免 length 报错）
- */
-// function streamReply(conv: Conversation, fullText: string) {
-//   const reply: Message = {
-//     id: nextId(),
-//     role: 'assistant',
-//     content: '',
-//     streaming: true,
-//   }
-//   conv.messages.push(reply)
-//   isGenerating.value = true
-//   scrollToBottom(true)
-
-//   const charsPerTick = 2
-//   const tickMs = 24
-
-//   let i = 0
-//   let rafId = 0
-//   let lastTime = 0
-//   let stopped = false
-
-//   const stop = () => {
-//     if (stopped) return
-//     stopped = true
-//     cancelAnimationFrame(rafId)
-//     reply.streaming = false
-//     isGenerating.value = false
-//     currentStop = null
-//   }
-//   currentStop = stop
-
-//   const step = (now: number) => {
-//     if (stopped) return
-//     if (!lastTime) lastTime = now
-
-//     const elapsed = now - lastTime
-//     if (elapsed >= tickMs) {
-//       const steps = Math.floor(elapsed / tickMs)
-//       const chars = Math.min(steps * charsPerTick, fullText.length - i)
-//       reply.content += fullText.slice(i, i + chars)
-//       i += chars
-//       lastTime = now
-//       scrollToBottom(false)
-//     }
-
-//     if (i < fullText.length) {
-//       rafId = requestAnimationFrame(step)
-//     } else {
-//       reply.streaming = false
-//       isGenerating.value = false
-//       currentStop = null
-//     }
-//   }
-
-//   rafId = requestAnimationFrame(step)
-// }
-function streamReply(conv: Conversation, fullText: string) {
-  const reply = reactive<Message>({
-    id: nextId(),
+let messageList = ref([
+  {
+    id: 1,
+    role: 'user',
+    content: '介绍一下自己'
+  },
+  {
+    id: 2,
     role: 'assistant',
-    content: '',
-    streaming: true,
+    content: '你好，我是一个AI助手，很高兴为你服务！'
+  },
+  {
+    id: 3,
+    role: 'user',
+    content: '啊螺丝扣搭街坊拉萨家乐福机阿里山积分拉萨大家发啦喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal'
+  },
+  {
+    id: 4,
+    role: 'assistant',
+    content: '喀什觉得话费卡菊花盛开和飞机喀什的库哈斯看到回sdfjlasjkfljal 拉开建设的法律界案例解放啦就是快乐放假哎了解到发垃圾lalskdfjlasjdflj lasj拉克斯酱豆腐垃圾死了附件安陆市解放路按时间劳动法就爱上了积分垃圾塑料附件啊十六分机阿里山会计法垃圾浪费就奥利弗加拉加了解爱丽丝发动机拉萨家乐福就爱上了附件拉丝机樊辣椒是否了就爱上了飞机拉萨解放拉进来就爱上了就赴拉萨解放了艾灸疗法就复卡上开发和爱看书的付款哈是客户发卡行速度快发贺卡上付款哈是客户卡刷卡对方哈萨克回复喀什疯狂哈萨克的回复喀什卡卡发哈开始的饭卡手动阀库哈斯开发哈开始发卡行是'
+  },
+  {
+    id: 5,
+    role: 'user',
+    content: '帮我写一篇关于人工智能的文章'
+  },
+  {
+    id: 6,
+    role: 'assistant',
+    content: '人工智能（Artificial Intelligence，简称AI）是计算机科学的一个'
+  }
+])
+let inputText = ref('')
+
+let isEmpty = ref(true)
+
+let inputRef = ref<HTMLInputElement | null>(null)
+
+const handleSend = () => {
+  if (inputText.value.trim() === '') {
+    return
+  }
+  messageList.value.push({
+    id: messageList.value.length + 1,
+    role: 'user',
+    content: inputText.value
   })
-  conv.messages.push(reply)
-  isGenerating.value = true
-  currentStop = () => {
-    reply.streaming = false
-    isGenerating.value = false
-    currentStop = null
-  }
-
-  let i = 0
-  const tick = () => {
-    if (!reply.streaming) return
-    if (i >= fullText.length) {
-      reply.streaming = false
-      isGenerating.value = false
-      currentStop = null
-      return
-    }
-    reply.content += fullText[i]
-    i++
-    setTimeout(tick, 40)
-  }
-  tick()
-}
-function stopGenerating() {
-  if (!isGenerating.value) return
-  currentStop?.()
-  currentStop = null
-  isGenerating.value = false
+  isEmpty.value = false
+  inputText.value = ''
+  getAiResponse()
 }
 
-function regenerate(msgId: number) {
-  const conv = activeConv.value
-  if (!conv || isGenerating.value) return
-  const idx = conv.messages.findIndex((m) => m.id === msgId)
-  if (idx === -1) return
-  conv.messages.splice(idx)
-  streamReply(conv, MOCK_REPLY)
+const handleClickSuggestions = (text: string) => {
+  messageList.value.push({
+    id: messageList.value.length + 1,
+    role: 'user',
+    content: text
+  })
+  isEmpty.value = false
+  getAiResponse()
 }
-
-/* ---------------- 复制 ---------------- */
-async function copyMsg(msg: Message) {
-  try {
-    await navigator.clipboard.writeText(msg.content)
-  } catch {
-    const ta = document.createElement('textarea')
-    ta.value = msg.content
-    document.body.appendChild(ta)
-    ta.select()
-    document.execCommand('copy')
-    document.body.removeChild(ta)
-  }
+const handleNewChat = () => {
+  messageList.value = []
+  isEmpty.value = true
+  inputRef.value?.focus()
 }
-
-/* ---------------- 编辑用户消息 ---------------- */
-function startEdit(msg: Message) {
-  if (isGenerating.value) return
-  editingMsgId.value = msg.id
-  editText.value = msg.content
-  nextTick(() => editRef.value?.[0]?.focus())
-}
-
-function cancelEdit() {
-  editingMsgId.value = null
-  editText.value = ''
-}
-
-function submitEdit(msgId: number) {
-  const conv = activeConv.value
-  if (!conv) return
-  const idx = conv.messages.findIndex((m) => m.id === msgId)
-  if (idx === -1) return
-  const text = editText.value.trim()
-  if (!text) return
-  conv.messages[idx].content = text
-  conv.messages.splice(idx + 1)
-  editingMsgId.value = null
-  streamReply(conv, MOCK_REPLY)
-}
-
-/* ---------------- 工具 ---------------- */
-function autoResize() {
-  const el = textareaRef.value
-  if (!el) return
-  el.style.height = 'auto'
-  el.style.height = Math.min(el.scrollHeight, 160) + 'px'
-}
-
-function resetTextarea() {
-  const el = textareaRef.value
-  if (el) el.style.height = 'auto'
-}
-
-function scrollToBottom(smooth = false) {
-  nextTick(() => {
-    scrollRef.value?.scrollTo({
-      top: scrollRef.value.scrollHeight,
-      behavior: smooth ? 'smooth' : 'auto',
+const getAiResponse = () => {
+  setTimeout(() => {
+    messageList.value.push({
+      id: messageList.value.length + 1,
+      role: 'assistant',
+      content: '这是AI的回复内容。'
     })
-  })
+  }, 1000)
+  inputRef.value?.focus()
 }
-
-watch(activeConvId, () => scrollToBottom(true))
+onMounted(() => {
+  inputRef.value?.focus()
+})
 </script>
-
 <style scoped>
-/* ========== 布局 ========== */
-.chat-app {
+.page-container {
   display: flex;
+  width: 100vw;
   height: 100vh;
-  background: #fff;
-  color: #1f2329;
-  font-size: 14px;
+  color: #fff;
+  overflow: hidden;
 }
 
-/* ========== 侧边栏 ========== */
-.sidebar {
+.left-history {
+  width: 260px;
+  height: 100%;
+  background-color: #1b1b1c;
+}
+
+.add-btn {
+  width: 90%;
+  height: 40px;
+  border-radius: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 20px auto;
+  background-color: #43454a;
+  cursor: pointer;
+}
+
+.add-btn:hover {
+  background-color: #5c5c5c;
+  transition: all 0.4s;
+}
+
+.history-list {
+  width: 100%;
+  height: calc(100% - 80px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  width: 260px;
-  flex-shrink: 0;
-  background: #202123;
-  color: #ececf1;
-  padding: 8px;
+  gap: 20px;
 }
 
-.new-chat-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid #4d4d4f;
-  border-radius: 6px;
-  color: #ececf1;
-  transition: background 0.2s;
-}
-.new-chat-btn:hover { background: #2a2b32; }
-.plus { font-size: 18px; }
-
-.history {
-  flex: 1;
-  overflow-y: auto;
-  margin-top: 12px;
-}
 .history-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  color: #c5c5d2;
-  position: relative;
+  width: 100%;
 }
-.history-item:hover { background: #2a2b32; }
-.history-item.active { background: #343541; color: #fff; }
+
+.history-date {
+  width: 90%;
+  margin: 0 auto;
+  margin-left: 20px;
+  font-size: 14px;
+  color: #b4b2b2;
+  margin-bottom: 6px;
+}
 
 .history-title {
-  flex: 1;
+  width: 90%;
+  margin: 0 auto;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 10px 8px;
+  border-radius: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rename-input {
+
+.history-title:hover {
+  background-color: #43454a;
+  transition: all 0.4s;
+}
+
+.right-content {
   flex: 1;
-  min-width: 0;
-  background: #40414f;
-  border: 1px solid #565869;
-  border-radius: 4px;
-  color: #fff;
-  padding: 2px 6px;
-  outline: none;
-}
-
-.history-actions {
-  display: none;
-  gap: 2px;
-  flex-shrink: 0;
-}
-.history-item:hover .history-actions { display: flex; }
-.mini-btn {
-  color: #c5c5d2;
-  font-size: 12px;
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-.mini-btn:hover { background: #40414f; color: #fff; }
-
-.sidebar-footer {
+  height: 100%;
+  min-height: 0;
+  background-color: #151517;
   display: flex;
+  flex-direction: column;
+}
+
+.content-title {
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 15px;
+}
+
+.content-title .title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-left: 20px;
+}
+
+.content-title .mode {
+  font-size: 16px;
+  margin-right: 20px;
+}
+
+.message-box {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   align-items: center;
   gap: 10px;
-  padding: 12px;
-  border-top: 1px solid #3a3b43;
+  padding-bottom: 20px;
 }
-.user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #10a37f;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-}
-.user-name { color: #ececf1; }
 
-/* ========== 主区域 ========== */
-.main {
+.message-list {
+  width: 60%;
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: #fff;
-}
-
-.topbar {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 20px;
-  border-bottom: 1px solid #ececec;
-}
-.model-name { font-weight: 600; }
-.conv-title {
-  color: #8a9099;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ========== 空状态 ========== */
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-.empty-logo { font-size: 40px; margin-bottom: 14px; }
-.empty-title {
-  font-size: 22px;
-  font-weight: 600;
-  margin-bottom: 28px;
-}
-.suggestions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  width: 100%;
-  max-width: 560px;
-}
-.suggestion-card {
-  padding: 14px 16px;
-  text-align: left;
-  border: 1px solid #e5e5e5;
-  border-radius: 10px;
-  background: #fff;
-  color: #1f2329;
-  font-size: 14px;
-  line-height: 1.5;
-  transition: all 0.2s;
-}
-.suggestion-card:hover {
-  border-color: #10a37f;
-  background: #f5fbf9;
-}
-
-/* ========== 消息区 ========== */
-.messages {
-  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 24px 0 8px;
 }
 
-.message-row {
-  display: flex;
-  gap: 16px;
-  max-width: 760px;
-  margin: 0 auto 24px;
-  padding: 0 24px;
-}
-.message-row.user { flex-direction: row-reverse; }
-
-.avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 600;
-  color: #fff;
-}
-.avatar.user { background: #10a37f; }
-.avatar.assistant { background: #343541; }
-
-.content { min-width: 0; max-width: 80%; }
-.message-row.user .content {
+.empty-container {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  justify-content: center;
+  align-items: center;
 }
 
-.bubble {
-  padding: 10px 14px;
-  border-radius: 12px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
+.empty-title {
+  font-size: 30px;
 }
-.message-row.assistant .bubble { background: #f7f7f8; }
-.message-row.user .bubble { background: #10a37f; color: #fff; }
 
-.cursor {
-  display: inline-block;
-  width: 2px;
-  animation: blink 1s steps(1) infinite;
-  margin-left: 1px;
-}
-@keyframes blink { 50% { opacity: 0; } }
-
-.msg-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.message-row:hover .msg-actions { opacity: 1; }
-.action-btn {
-  font-size: 12px;
-  color: #8a9099;
-  padding: 3px 8px;
-  border-radius: 6px;
-  transition: all 0.15s;
-}
-.action-btn:hover { background: #f2f4f7; color: #1f2329; }
-
-/* 编辑态 */
-.edit-box { width: 100%; }
-.edit-textarea {
+.messages {
   width: 100%;
-  border: 1px solid #d9d9e3;
-  border-radius: 8px;
-  padding: 8px 10px;
-  outline: none;
-  resize: vertical;
-  font: inherit;
-  line-height: 1.5;
-}
-.edit-textarea:focus { border-color: #10a37f; }
-.edit-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  flex-direction: column;
+  gap: 50px;
 }
-.btn-sm {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 6px;
-  border: 1px solid #d9d9e3;
-  background: #fff;
-  font-size: 13px;
-}
-.btn-sm:hover { background: #f7f7f8; }
-.btn-sm.primary {
-  background: #10a37f;
-  border-color: #10a37f;
-  color: #fff;
-}
-.btn-sm.primary:hover { background: #0d8a6b; }
 
-/* 停止生成 */
-.stop-row {
+.message-item {
+  width: 100%;
+}
+
+.isUser {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.isAi {
+  display: flex;
+  gap: 10px;
+}
+
+.message-avatar {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 50%;
+  background-color: #43454a;
   display: flex;
   justify-content: center;
-  margin: -8px 0 16px;
+  align-items: center;
 }
-.stop-btn {
-  padding: 6px 14px;
-  border: 1px solid #d9d9e3;
-  border-radius: 18px;
-  font-size: 13px;
-  color: #40414f;
-  background: #fff;
-  transition: all 0.15s;
-}
-.stop-btn:hover { background: #f7f7f8; border-color: #b8b8c0; }
 
-/* ========== 输入区 ========== */
-.input-area {
-  padding: 12px 24px 20px;
-  border-top: 1px solid #ececec;
+.message-content {
+  padding: 10px 15px;
+  border-radius: 10px;
+  background-color: #43454a;
 }
-.input-wrapper {
+
+.suggestions {
+  width: 50%;
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.suggestion-item {
+  width: 100%;
+  height: 50px;
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 8px 8px 8px 16px;
-  border: 1px solid #d9d9e3;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  justify-content: center;
+  align-items: center;
+  background-color: #43454a;
+  border-radius: 15px;
+  cursor: pointer;
 }
-.input-wrapper:focus-within { border-color: #10a37f; }
 
-.chat-input {
-  flex: 1;
-  border: none;
-  outline: none;
-  resize: none;
-  max-height: 160px;
-  line-height: 1.5;
-  font-size: 15px;
-  background: transparent;
-  padding: 6px 0;        /* 新增：上下留白，文字居中 */
-  box-sizing: border-box;
+.suggestion-item:hover {
+  background-color: #5c5c5c;
+  transition: all 0.4s;
 }
-.chat-input::placeholder { color: #9b9ba5; }
+
+.send-container {
+  width: 60%;
+  height: 60px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.send-input {
+  width: 100%;
+  height: 100%;
+  padding: 0 18px;
+  background-color: #2c2c2e;
+  border-radius: 20px;
+  border: 1px solid #5a5a62;
+  color: #fff;
+  font: inherit;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.send-input::placeholder {
+  color: #a7a7ad;
+}
+
+.send-input:focus {
+  border-color: #8b8b95;
+  box-shadow: 0 0 0 3px rgb(139 139 149 / 18%);
+}
 
 .send-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: #10a37f;
-  color: #fff;
-  font-size: 18px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s, opacity 0.2s;
-}
-.send-btn:hover:not(:disabled) { background: #0d8a6b; }
-.send-btn:disabled { background: #d9d9e3; cursor: not-allowed; }
-
-.disclaimer {
-  max-width: 760px;
-  margin: 10px auto 0;
-  text-align: center;
-  font-size: 12px;
-  color: #9b9ba5;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #5686fe;
+  position: absolute;
+  right: 0%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
-/* 滚动条 */
-.messages::-webkit-scrollbar,
-.history::-webkit-scrollbar { width: 8px; }
-.messages::-webkit-scrollbar-thumb,
-.history::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
+.send-btn:hover {
+  background-color: #3a6df0;
+  transition: all 0.4s;
 }
 </style>
