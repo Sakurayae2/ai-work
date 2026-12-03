@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI 前端作品集</title>
-    <meta name="description" content="自己写的 AI 前端 demo，点开就能用。" />
+    <meta name="description" content="AI 前端 demo，点开就能用。" />
     <meta name="theme-color" content="#08090c" />
     <link
       rel="icon"
@@ -1145,11 +1145,9 @@
           <span class="brand-dot" aria-hidden="true"></span>
           AI 前端作品集
         </a>
-        <div class="nav-right">
-          <span class="pill pill-live"><span class="dot" aria-hidden="true"></span>求职中</span>
-          <a class="pill" href="https://github.com/Sakurayae2" target="_blank" rel="noreferrer">
-            GitHub
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+         <a class="pill" href="https://github.com/Sakurayae2" target="_blank" rel="noreferrer">
+          Github  
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
                 d="M7 17 17 7M9 7h8v8"
                 stroke="currentColor"
@@ -1159,7 +1157,6 @@
               />
             </svg>
           </a>
-        </div>
       </header>
 
       <main class="wrap">
@@ -1167,13 +1164,13 @@
           <div class="hero-text">
             <p class="eyebrow">Portfolio · 2026</p>
             <h1>
-              <span><i>我做 AI 方向的</i></span>
-              <span><i class="grad">前端开发</i></span>
+              <span><i>五年前端开发</i></span>
+              <span><i class="grad">专注 AI</i></span>
             </h1>
-            <p class="lede">下面的 demo 都是自己写的，点开就能用，不用配置、不用 Key。</p>
+            <p class="lede">以下 demo 点击即用，不用配置Key。</p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="#demos">
-                看 demo
+                去看看
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path
                     d="M12 5v14M5 12l7 7 7-7"
@@ -1184,16 +1181,7 @@
                   />
                 </svg>
               </a>
-              <a
-                class="btn btn-ghost"
-                href="https://github.com/Sakurayae2/ai-work"
-                target="_blank"
-                rel="noreferrer"
-              >
-                源码
-              </a>
             </div>
-            <p class="scroll-hint"><i aria-hidden="true"></i>往下看</p>
           </div>
 
           <!-- 装饰：一个会自己打字的窗口，看不见也不影响任何信息 -->
@@ -1226,15 +1214,6 @@
             </noscript>
           </div>
         </section>
-
-        <footer>
-          <span>© <span id="year">2026</span> · 武汉</span>
-          <nav>
-            <a href="mailto:zcj5220@163.com">邮箱</a>
-            <a href="https://github.com/Sakurayae2" target="_blank" rel="noreferrer">GitHub</a>
-            <a href="https://github.com/Sakurayae2/ai-work" target="_blank" rel="noreferrer">源码</a>
-          </nav>
-        </footer>
       </main>
     </div>
 
@@ -1273,6 +1252,30 @@
           tags: ['Vue 3', '画布'],
           state: 'plan',
           preview: 'flow',
+        },
+        {
+          name: 'vueAiKit',
+          kind: 'AI 组件库',
+          desc: '把上面几个重复的部分抽成组件和 composable。',
+          tags: ['Vue 3', '组件库'],
+          state: 'plan',
+          preview: 'kit',
+        },
+        {
+          name: 'vueAiKit',
+          kind: 'AI 组件库',
+          desc: '把上面几个重复的部分抽成组件和 composable。',
+          tags: ['Vue 3', '组件库'],
+          state: 'plan',
+          preview: 'kit',
+        },
+        {
+          name: 'vueAiKit',
+          kind: 'AI 组件库',
+          desc: '把上面几个重复的部分抽成组件和 composable。',
+          tags: ['Vue 3', '组件库'],
+          state: 'plan',
+          preview: 'kit',
         },
         {
           name: 'vueAiKit',
@@ -1367,7 +1370,7 @@
 
       grid.append(frag)
       document.querySelector('#demo-count').textContent = String(DEMOS.length)
-      document.querySelector('#year').textContent = String(new Date().getFullYear())
+      // document.querySelector('#year').textContent = String(new Date().getFullYear())
 
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
       const fine = matchMedia('(pointer: fine)').matches
