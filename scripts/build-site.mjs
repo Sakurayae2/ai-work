@@ -4,7 +4,7 @@
  *
  * 产出结构（dist-site/ 就是站点根）：
  *   index.html        ← 作品集首页（来自 site/index.html，纯静态）
- *   shared/tokens.css ← 设计 token（首页用 <link> 引，D1 是打包进 bundle 的同一份文件）
+ *   shared/tokens.css ← 设计 token（首页现在全内联、不再引它；这份是给 D1 打包和事后查阅用的源文件）
  *   shots/            ← 首页展示用的截图（从 D1 的 docs/shots 复制）
  *   d1/index.html     ← 流式对话工作台（vite build 产物，base 用相对路径）
  *   d1/assets/*       ← 哈希过的 js/css
