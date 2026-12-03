@@ -1,0 +1,46 @@
+{
+  "label": "after-5000-throttle6",
+  "at": "2026-12-03T04:21:16.717Z",
+  "throttle": 6,
+  "meta": {
+    "url": "http://localhost:5174/?seed=5000&mock=long",
+    "messageItems": 12,
+    "domNodes": 64,
+    "scrollHeight": 600914,
+    "domContentLoadedMs": 31,
+    "loadMs": 31
+  },
+  "heapUsedMb": 9,
+  "switching": {
+    "newChatMs": 8,
+    "switchBackMs": 39
+  },
+  "scroll": {
+    "frames": 300,
+    "fps": 59.9,
+    "avgFrameMs": 16.7,
+    "p95FrameMs": 16.8,
+    "worstFrameMs": 16.8,
+    "droppedFrames": 0,
+    "droppedRatio": 0,
+    "longTasks": 0,
+    "longestTaskMs": 0,
+    "longTaskTotalMs": 0
+  },
+  "stream": {
+    "frames": 240,
+    "fps": 60,
+    "avgFrameMs": 16.7,
+    "p95FrameMs": 16.8,
+    "worstFrameMs": 16.8,
+    "droppedFrames": 0,
+    "droppedRatio": 0,
+    "longTasks": 0,
+    "longestTaskMs": 0,
+    "longTaskTotalMs": 0
+  },
+  "shots": [
+    "D:\\aiwork\\ai-work\\demo01-流式对话工作台\\docs\\shots\\m3-after-5000-throttle6-scroll.png",
+    "D:\\aiwork\\ai-work\\demo01-流式对话工作台\\docs\\shots\\m3-after-5000-throttle6-stream.png"
+  ]
+}

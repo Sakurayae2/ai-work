@@ -17,6 +17,11 @@ export interface StreamHandlers {
   onDelta: (text: string) => void
   onDone: () => void
   onError: (err: unknown) => void
+  /**
+   * 可选：推理型模型的思考增量。
+   * 不是正文，只用来让界面在「还没吐第一个字」的那段时间保持活着的感觉。
+   */
+  onReasoning?: (text: string) => void
 }
 
 export interface StreamOptions {
@@ -57,16 +62,42 @@ function readDelta(data: string): string {
   return ''
 }
 
+/** 推理型模型的思考增量：只用来表示「还活着」，不写进正文 */
+function readReasoning(data: string): string {
+  try {
+    const parsed: unknown = JSON.parse(data)
+    if (parsed && typeof parsed === 'object') {
+      const reasoning = (parsed as { reasoning?: unknown }).reasoning
+      if (typeof reasoning === 'string') return reasoning
+    }
+  } catch {
+    /* 忽略 */
+  }
+  return ''
+}
+
 export interface ChatStream {
   phase: Ref<StreamPhase>
   start: (req: ChatRequest, handlers: StreamHandlers) => Promise<void>
   stop: () => void
+  /**
+   * 换数据源（mock ⇄ 真实接口）。
+   *
+   * 为什么不是「重建一个 useChatStream」：那样 phase、当前流、排队中的帧全都要搬家，
+   * 换模型这一下很容易把正在生成的那条消息打断成半截。
+   * 这里只换一个变量，引擎的其余部分完全不知道发生了什么 —— 分层红利。
+   * 调用方负责在**切换前**先 stop()，因为换 provider 不该自动掐断用户正在看的回答。
+   */
+  setProvider: (next: ChatProvider) => void
 }
 
-export function useChatStream(provider: ChatProvider, options: StreamOptions = {}): ChatStream {
+export function useChatStream(initialProvider: ChatProvider, options: StreamOptions = {}): ChatStream {
   const phase = ref<StreamPhase>('idle')
   const schedule = options.schedule ?? defaultSchedule
   const cancelSchedule = options.cancelSchedule ?? defaultCancelSchedule
+
+  /** 当前数据源；setProvider 会替换它 */
+  let provider: ChatProvider = initialProvider
 
   let controller: AbortController | null = null
   /** 每开一轮新流 +1；旧流的回调靠它失效，这是防串台的关键 */
@@ -130,7 +161,12 @@ export function useChatStream(provider: ChatProvider, options: StreamOptions = {
             return
           }
           const delta = readDelta(evt.data)
-          if (!delta) continue
+          if (!delta) {
+            // 不是正文，可能是推理增量：交给 UI 做「正在思考」的进度提示
+            const reasoning = readReasoning(evt.data)
+            if (reasoning) handlers.onReasoning?.(reasoning)
+            continue
+          }
           if (phase.value === 'connecting') phase.value = 'streaming'
           push(delta)
         }
@@ -159,5 +195,10 @@ export function useChatStream(provider: ChatProvider, options: StreamOptions = {
     // buffer 不清空：交给 start() 的收尾分支 flush，最后几个字才不会丢
   }
 
-  return { phase, start, stop }
+  function setProvider(next: ChatProvider): void {
+    if (next === provider) return
+    provider = next
+  }
+
+  return { phase, start, stop, setProvider }
 }

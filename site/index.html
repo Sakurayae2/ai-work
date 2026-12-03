@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI 前端作品集 · 流式对话工作台</title>
+    <meta
+      name="description"
+      content="两个从零手写的 AI 前端 Demo：从 SSE 字节流到虚拟列表、Markdown 安全渲染、IndexedDB 持久化，全部自己写。零配置可玩。"
+    />
+    <!-- 设计 token 与 D1 共用同一份文件（仓库根 shared/tokens.css），
+         改配色只改那一处，首页和 Demo 不会走偏 -->
+    <link rel="stylesheet" href="./shared/tokens.css" />
+    <style>
+      /* 只写「首页专属」的排版，颜色/圆角/字体全部来自 tokens.css */
+      html {
+        /* 兜底：万一某个装饰元素超出视口，别让手机上出现横向滚动条。
+           用 clip 而不是 hidden —— hidden 会造出滚动容器，把 sticky 顶栏搞坏 */
+        overflow-x: clip;
+      }
+
+      body {
+        background: var(--bg-app);
+      }
+
+      /* 顶部一条常驻栏：品牌 + 求职状态，跟 D1 的 .content-title 同一套高度和描边 */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 58px;
+        padding: 0 24px;
+        background: rgb(19 20 23 / 88%);
+        border-bottom: 1px solid var(--border-soft);
+        backdrop-filter: blur(10px);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .brand-dot {
+        width: 9px;
+        height: 9px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 10px var(--accent);
+      }
+
+      .brand-name {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+
+      .brand-divider {
+        width: 1px;
+        height: 14px;
+        background: var(--border-strong);
+      }
+
+      .brand-sub {
+        font-size: 12.5px;
+        color: var(--text-dim);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 12px;
+        border-radius: var(--radius-chip);
+        border: 1px solid rgb(126 226 168 / 32%);
+        background: var(--ok-soft);
+        color: var(--ok);
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 8px var(--ok);
+        animation: pulse 2.4s var(--ease) infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.35;
+        }
+      }
+
+      .ghost-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 9px;
+        border: 1px solid var(--border-strong);
+        color: var(--text-muted);
+        font-size: 13px;
+        transition: color 0.18s var(--ease), border-color 0.18s var(--ease),
+          background 0.18s var(--ease);
+      }
+
+      .ghost-btn:hover {
+        color: var(--text-main);
+        border-color: #414652;
+        background: var(--bg-panel-hover);
+      }
+
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 56px 24px 80px;
+      }
+
+      /* ── Hero ── */
+      .hero {
+        position: relative;
+        /* 不加氛围光：D1 是纯平面的，首页也保持平面，
+           一致性比一层「好看但容易露边」的渐变重要 */
+      }
+
+      .eyebrow {
+        position: relative;
+        font-size: 12.5px;
+        letter-spacing: 0.12em;
+        color: var(--accent);
+        text-transform: uppercase;
+      }
+
+      h1 {
+        position: relative;
+        margin: 12px 0 14px;
+        font-size: 40px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+
+      .lead {
+        position: relative;
+        max-width: 640px;
+        margin: 0 0 22px;
+        font-size: 16.5px;
+        color: var(--text-muted);
+      }
+
+      .lead strong {
+        color: var(--text-main);
+        font-weight: 600;
+      }
+
+      .tags {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .tag {
+        padding: 5px 12px;
+        border-radius: var(--radius-chip);
+        border: 1px solid var(--border-soft);
+        background: var(--bg-panel);
+        color: var(--text-muted);
+        font-size: 12.5px;
+      }
+
+      /* ── 指标条：一眼看到「这不是 PPT 项目」 ── */
+      .stats {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1px;
+        margin: 34px 0 0;
+        border: 1px solid var(--border-soft);
+        border-radius: var(--radius-panel);
+        background: var(--border-soft);
+        overflow: hidden;
+      }
+
+      .stat {
+        padding: 16px 18px;
+        background: var(--bg-sidebar);
+      }
+
+      .stat b {
+        display: block;
+        font-size: 21px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stat span {
+        display: block;
+        margin-top: 2px;
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+
+      /* ── 区块 ── */
+      section {
+        margin-top: 56px;
+      }
+
+      h2 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 18px;
+        font-size: 19px;
+        font-weight: 600;
+      }
+
+      h2::before {
+        content: '';
+        width: 3px;
+        height: 17px;
+        border-radius: 2px;
+        background: var(--accent);
+      }
+
+      .card {
+        padding: 26px;
+        border: 1px solid var(--border-soft);
+        border-radius: var(--radius-panel);
+        background: var(--bg-panel);
+        transition: border-color 0.2s var(--ease);
+      }
+
+      .card:hover {
+        border-color: var(--border-strong);
+      }
+
+      .card + .card {
+        margin-top: 14px;
+      }
+
+      .demo-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .demo-title {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+
+      .demo-title h3 {
+        margin: 0;
+        font-size: 21px;
+        letter-spacing: -0.01em;
+      }
+
+      .demo-title .sub {
+        font-size: 12.5px;
+        color: var(--text-dim);
+      }
+
+      .chip {
+        padding: 3px 10px;
+        border-radius: var(--radius-chip);
+        font-size: 12px;
+        border: 1px solid var(--border-soft);
+        color: var(--text-muted);
+      }
+
+      .chip.done {
+        color: var(--ok);
+        border-color: rgb(126 226 168 / 30%);
+        background: var(--ok-soft);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 18px;
+        border-radius: var(--radius-btn);
+        background: var(--user-bubble);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 4px 16px rgb(74 123 245 / 28%);
+        transition: transform 0.16s var(--ease), box-shadow 0.2s var(--ease), filter 0.2s var(--ease);
+      }
+
+      .btn:hover {
+        color: #fff;
+        transform: translateY(-1px);
+        filter: brightness(1.06);
+        box-shadow: 0 8px 22px rgb(74 123 245 / 36%);
+      }
+
+      .btn.disabled {
+        background: transparent;
+        border: 1px dashed var(--border-strong);
+        color: var(--text-dim);
+        font-weight: 500;
+        box-shadow: none;
+        cursor: not-allowed;
+        transform: none;
+        filter: none;
+      }
+
+      .facts {
+        margin: 18px 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 9px;
+      }
+
+      .facts li {
+        position: relative;
+        padding-left: 18px;
+        color: var(--text-muted);
+        font-size: 14.5px;
+      }
+
+      .facts li::before {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 0.62em;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+        opacity: 0.7;
+      }
+
+      .facts strong {
+        color: var(--text-main);
+        font-weight: 600;
+      }
+
+      /* 表格照抄 D1 里 Markdown 表格的样式，页面与 Demo 视觉一致 */
+      .table-wrap {
+        margin-top: 20px;
+        overflow-x: auto;
+        border: 1px solid var(--border-soft);
+        border-radius: 12px;
+      }
+
+      table {
+        width: 100%;
+        font-size: 13.5px;
+      }
+
+      th,
+      td {
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      thead th {
+        background: #171a1f;
+        color: var(--text-muted);
+        font-weight: 500;
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      tbody tr:hover td {
+        background: rgb(255 255 255 / 2%);
+      }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        /* 窄屏下「18.6 fps」「2043 ms」不能被拆成两行 */
+        white-space: nowrap;
+      }
+
+      .good {
+        color: var(--ok);
+        font-weight: 600;
+      }
+
+      .note {
+        margin: 14px 0 0;
+        font-size: 12.5px;
+        color: var(--text-dim);
+      }
+
+      /* ── 技术点卡片 ── */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+        gap: 14px;
+      }
+
+      .mini {
+        padding: 18px;
+        border: 1px solid var(--border-soft);
+        border-radius: 14px;
+        background: var(--bg-panel);
+        transition: transform 0.18s var(--ease), border-color 0.18s var(--ease),
+          background 0.18s var(--ease);
+      }
+
+      .mini:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+        background: #1d2026;
+      }
+
+      .mini h4 {
+        margin: 0 0 6px;
+        font-size: 14.5px;
+        font-weight: 600;
+      }
+
+      .mini p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+        line-height: 1.65;
+      }
+
+      .mini code {
+        font-size: 11.5px;
+      }
+
+      /* ── 验收步骤 ── */
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+        gap: 14px;
+        margin: 0;
+        padding: 0;
+        /* 必须有：这里用 counter 自己画序号，浏览器默认的 ol 序号要关掉（否则「1. ① 看流式」） */
+        list-style: none;
+        counter-reset: step;
+      }
+
+      .steps li {
+        counter-increment: step;
+        position: relative;
+        padding: 18px 18px 18px 50px;
+        border: 1px solid var(--border-soft);
+        border-radius: 14px;
+        background: var(--bg-panel);
+        font-size: 13.5px;
+        color: var(--text-muted);
+      }
+
+      .steps li::before {
+        content: counter(step);
+        position: absolute;
+        left: 16px;
+        top: 16px;
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .steps b {
+        display: block;
+        margin-bottom: 2px;
+        color: var(--text-main);
+        font-weight: 600;
+      }
+
+      /* ── 截图 ── */
+      .shot {
+        margin: 16px 0 0;
+        border: 1px solid var(--border-soft);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--bg-sidebar);
+      }
+
+      .shot img {
+        width: 100%;
+        height: auto;
+      }
+
+      .shot figcaption {
+        padding: 10px 14px;
+        border-top: 1px solid var(--border-soft);
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        justify-content: space-between;
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border-soft);
+        font-size: 13px;
+        color: var(--text-dim);
+      }
+
+      footer a {
+        color: var(--text-muted);
+      }
+
+      footer a:hover {
+        color: var(--text-main);
+      }
+
+      @media (max-width: 760px) {
+        .topbar {
+          padding: 0 14px;
+        }
+
+        .brand-sub,
+        .brand-divider {
+          display: none;
+        }
+
+        .wrap {
+          padding: 36px 16px 64px;
+        }
+
+        h1 {
+          font-size: 29px;
+        }
+
+        .stats {
+          grid-template-columns: repeat(2, 1fr);
+        }
+
+        .card {
+          padding: 18px;
+        }
+
+        section {
+          margin-top: 40px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">AI 前端作品集</span>
+        <span class="brand-divider"></span>
+        <span class="brand-sub">Vue 3 · TypeScript · 手写流式链路</span>
+      </div>
+      <div class="topbar-right">
+        <span class="status"><i class="status-dot"></i>求职中 · 前端 4 年 · 武汉</span>
+        <a class="ghost-btn" href="https://github.com/Sakurayae2/ai-work" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <section class="hero">
+        <div class="eyebrow">Portfolio · 2026</div>
+        <h1>两个从零手写的<br />AI 前端 Demo</h1>
+        <p class="lead">
+          不套壳、不用现成对话组件。从 <code>Uint8Array</code> 到屏幕上的一个字，
+          <strong>SSE 解析、流式渲染、虚拟列表、Markdown 安全渲染、IndexedDB 持久化</strong>
+          全部自己写。
+        </p>
+        <div class="tags">
+          <span class="tag">Vue 3 + TypeScript</span>
+          <span class="tag">流式渲染</span>
+          <span class="tag">SSE</span>
+          <span class="tag">虚拟列表</span>
+          <span class="tag">Markdown 安全渲染</span>
+          <span class="tag">IndexedDB</span>
+          <span class="tag">纯前端 · 零后端</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b>94</b><span>单测用例</span></div>
+          <div class="stat"><b>60 fps</b><span>5000 条消息流式</span></div>
+          <div class="stat"><b>122 kB</b><span>整包 gzip</span></div>
+          <div class="stat"><b>0</b><span>后端依赖</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Demo 1 · 流式对话工作台</h2>
+        <div class="card">
+          <div class="demo-head">
+            <div class="demo-title">
+              <h3>streamChat</h3>
+              <span class="chip done">已完成</span>
+            </div>
+            <a class="btn" href="./d1/">立即体验 <span aria-hidden="true">→</span></a>
+          </div>
+
+          <ul class="facts">
+            <li><strong>零配置可玩</strong>：默认 mock 模式，不需要 API Key，打开就能看到逐字输出</li>
+            <li><strong>真的在跑流</strong>：mock 也吐标准 SSE 字节，解析器不是摆设；配了 Key 就切真实接口，引擎一行不改</li>
+            <li><strong>5000 条消息不卡</strong>：虚拟列表 + 智能贴底（翻历史时不会被强行拉到底）</li>
+            <li><strong>刷新不丢</strong>：IndexedDB 持久化，半截回答会被标成「已停止」而不是假装完整</li>
+            <li><strong>流式 Markdown</strong>：未闭合的代码围栏自动补全，DOMPurify 白名单兜底 XSS</li>
+          </ul>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>5000 条消息 · CPU 降速 6×</th>
+                  <th class="num">优化前</th>
+                  <th class="num">优化后</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>渲染的消息节点</td>
+                  <td class="num">5000</td>
+                  <td class="num good">12</td>
+                </tr>
+                <tr>
+                  <td>DOM 节点</td>
+                  <td class="num">15028</td>
+                  <td class="num good">64</td>
+                </tr>
+                <tr>
+                  <td>流式帧率</td>
+                  <td class="num">18.6 fps</td>
+                  <td class="num good">60 fps</td>
+                </tr>
+                <tr>
+                  <td>掉帧率</td>
+                  <td class="num">40%</td>
+                  <td class="num good">0%</td>
+                </tr>
+                <tr>
+                  <td>切回会话耗时</td>
+                  <td class="num">2043 ms</td>
+                  <td class="num good">39 ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">
+            数据由 <code>scripts/perf-m3.mjs</code> 通过 CDP 采集，原始 JSON 与截图在
+            <code>docs/shots/</code>。降速是为了把「每帧 diff 5000 个 vnode」的成本放大到能测量。
+          </p>
+
+          <figure class="shot">
+            <img src="./shots/d1-markdown.png" alt="streamChat 渲染 Markdown 回答的界面截图" loading="lazy" />
+            <figcaption>真实界面：流式输出 + Markdown 表格/代码高亮 + 会话历史（数据全部来自 mock 回放）</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Demo 2 · AI 写作台</h2>
+        <div class="card">
+          <div class="demo-head">
+            <div class="demo-title">
+              <h3>writepad</h3>
+              <span class="chip">开发中</span>
+            </div>
+            <span class="btn disabled">敬请期待</span>
+          </div>
+          <ul class="facts">
+            <li><strong>大纲 → 逐段生成 → 局部重写</strong>：编辑与生成并存，不是「一次性吐完」</li>
+            <li><strong>复用 D1 的流式管线与 mock 回放</strong>：同一套 provider 契约，不重复造轮子</li>
+            <li><strong>与 D1 同一套设计语言</strong>：颜色/圆角/间距全部来自 <code>shared/tokens.css</code></li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>面试可讲的技术点</h2>
+        <div class="grid">
+          <div class="mini">
+            <h4>流式管线分层</h4>
+            <p>
+              provider 只负责「给我 SSE 字节」，引擎负责解析 + 按帧刷新（rAF 合并），
+              store 负责状态机。换数据源不改上层。
+            </p>
+          </div>
+          <div class="mini">
+            <h4>为什么不能直接 setState</h4>
+            <p>
+              一个 500 字的回答会切 250 次 chunk。逐次 setState 生成 250 次 vnode diff，
+              按帧合并后是 60 次渲染。
+            </p>
+          </div>
+          <div class="mini">
+            <h4>安全渲染是两层</h4>
+            <p>
+              markdown-it 关掉 <code>html</code> 只是第一层，DOMPurify 白名单才是兜底；
+              流式未闭合的代码围栏要能自动补全。
+            </p>
+          </div>
+          <div class="mini">
+            <h4>状态机是纯函数</h4>
+            <p>
+              pending/streaming/done/error/aborted 五态、六个事件，转移表一张表说清，
+              非法事件返回原对象。
+            </p>
+          </div>
+          <div class="mini">
+            <h4>虚拟列表 + 智能贴底</h4>
+            <p>
+              只有 12 个节点在 DOM 里；贴底判断看「方向 + 用户意图窗口」，
+              而不是简单比较距底距离。
+            </p>
+          </div>
+          <div class="mini">
+            <h4>持久化的竞态</h4>
+            <p>
+              250ms 攒批、只写定稿、晚到的快照不许覆盖用户操作，
+              恢复时把 pending/streaming 标成「已停止」。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>怎么验收（3 步）</h2>
+        <ol class="steps">
+          <li><b>看流式</b>点「立即体验」，随便发一句 —— 逐字输出、光标闪烁、三点呼吸动画</li>
+          <li><b>看状态机</b>生成中点「停止」，再点「↻ 重试」 —— 同一条消息被拉回 pending 重新生成</li>
+          <li><b>看持久化</b>新建会话发一条、切回旧会话、刷新页面 —— 消息与 Markdown 都还在</li>
+        </ol>
+      </section>
+
+      <footer>
+        <span>源码：<a href="https://github.com/Sakurayae2/ai-work" target="_blank" rel="noopener noreferrer">github.com/Sakurayae2/ai-work</a></span>
+        <span>设计规范：<code>shared/tokens.css</code> · 联系方式：（待填）</span>
+      </footer>
+    </div>
+  </body>
+</html>

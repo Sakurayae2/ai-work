@@ -1,0 +1,40 @@
+{
+  "label": "before",
+  "at": "2026-12-03T03:08:05.540Z",
+  "meta": {
+    "url": "http://localhost:5174/?seed=1000&mock=long",
+    "messageItems": 1000,
+    "domNodes": 3028,
+    "scrollHeight": 165950,
+    "domContentLoadedMs": 494,
+    "loadMs": 505
+  },
+  "scroll": {
+    "frames": 300,
+    "fps": 59.8,
+    "avgFrameMs": 16.7,
+    "p95FrameMs": 16.7,
+    "worstFrameMs": 16.8,
+    "droppedFrames": 0,
+    "droppedRatio": 0,
+    "longTasks": 0,
+    "longestTaskMs": 0,
+    "longTaskTotalMs": 0
+  },
+  "stream": {
+    "frames": 241,
+    "fps": 60.1,
+    "avgFrameMs": 16.7,
+    "p95FrameMs": 16.8,
+    "worstFrameMs": 16.8,
+    "droppedFrames": 0,
+    "droppedRatio": 0,
+    "longTasks": 0,
+    "longestTaskMs": 0,
+    "longTaskTotalMs": 0
+  },
+  "shots": [
+    "D:\\aiwork\\ai-work\\demo01-流式对话工作台\\docs\\shots\\m3-before-scroll.png",
+    "D:\\aiwork\\ai-work\\demo01-流式对话工作台\\docs\\shots\\m3-before-stream.png"
+  ]
+}
