@@ -154,9 +154,6 @@ function onKeydown(e: KeyboardEvent) {
             <em v-if="isRisky(t.name)" class="tool-risk">需确认</em>
           </li>
         </ul>
-        <p class="rail-note">
-          工具清单是写死的白名单：模型说「这步很安全」不算数，涉及改文件、跑命令的一定会停下来问你。
-        </p>
       </section>
     </aside>
 
@@ -197,25 +194,24 @@ function onKeydown(e: KeyboardEvent) {
       </div>
 
       <div class="composer">
-        <textarea
-          v-model="task"
-          rows="2"
-          placeholder="描述一个任务，例如：把 README 里的命令整理成一张表，写进 docs/commands.md"
-          @keydown="onKeydown"
-        />
-        <div class="composer-foot">
-          <span class="composer-hint">
-            mock 回放，不联网；Ctrl / ⌘ + Enter 直接运行
-          </span>
+        <!-- 一个胶囊装下「输入 + 动作」：按钮靠右、垂直居中，和 D1/D3 保持一致 -->
+        <div class="composer-box">
+          <textarea
+            v-model="task"
+            rows="2"
+            placeholder="描述一个任务，例如：把 README 里的命令整理成一张表，写进 docs/commands.md"
+            @keydown="onKeydown"
+          />
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-primary composer-send"
             :disabled="!canRun"
             @click="running ? store.stop() : start()"
           >
             {{ primaryText }}
           </button>
         </div>
+        <p class="composer-hint">mock 回放，不联网；Ctrl / ⌘ + Enter 直接运行</p>
       </div>
     </main>
 
@@ -569,24 +565,37 @@ function onKeydown(e: KeyboardEvent) {
   padding: 10px 22px 16px;
 }
 
-.composer textarea {
-  display: block;
-  width: 100%;
+/* 外框负责「边框 + 焦点态」，里面的 textarea 是透明的，这样按钮才能和输入框共享一个胶囊 */
+.composer-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   max-width: 760px;
   margin: 0 auto;
-  padding: 11px 13px;
+  padding: 8px 8px 8px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
   background: var(--bg-input);
+  transition: border-color 0.18s var(--ease);
+}
+
+.composer-box:focus-within {
+  border-color: var(--accent);
+}
+
+.composer textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
   color: var(--text-main);
   font: inherit;
   line-height: 1.6;
   resize: none;
-  transition: border-color 0.18s var(--ease);
 }
 
 .composer textarea:focus {
-  border-color: var(--accent);
   outline: none;
 }
 
@@ -594,16 +603,17 @@ function onKeydown(e: KeyboardEvent) {
   color: var(--text-dim);
 }
 
-.composer-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  max-width: 760px;
-  margin: 8px auto 0;
+.composer-send {
+  flex: none;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: var(--radius-btn);
 }
 
 .composer-hint {
+  max-width: 760px;
+  margin: 8px auto 0;
+  padding-left: 2px;
   font-size: 11.5px;
   color: var(--text-dim);
 }

@@ -52,11 +52,6 @@ const STATUS_TEXT: Record<DocState['status'], string> = {
     </ul>
 
     <p v-if="!docs.length" class="hint">正在准备文档…</p>
-
-    <p class="note">
-      这 4 篇是 demo 里写死的本地文档。真实场景是上传 PDF / 网页，
-      后端做解析和切分——检索那一套逻辑是一样的。
-    </p>
   </section>
 </template>
 
