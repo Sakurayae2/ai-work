@@ -17,6 +17,64 @@
       Demo 本体是独立打包的（./d1/），那部分要走本地服务器，见 README。
     -->
     <style>
+      /* ---------- 全局滚动条美化（通用，去箭头、变细、变色） ---------- */
+        /* 1. 针对 WebKit 浏览器 (Chrome, Edge, Safari, Opera) */
+        ::-webkit-scrollbar {
+            width: 6px;          /* 垂直滚动条宽度 —— 变细 */
+            height: 6px;         /* 水平滚动条高度 —— 变细 */
+        }
+
+        /* 2. 滚动条轨道 (背景) */
+        ::-webkit-scrollbar-track {
+            background: #f0f2f5;  /* 轨道颜色（浅灰） */
+            border-radius: 10px;  /* 圆角让轨道更柔和 */
+        }
+
+        /* 3. 滚动条滑块 (拖动条) —— 变色 */
+        ::-webkit-scrollbar-thumb {
+            background: #888c94;  /* 滑块默认颜色（中性灰） */
+            border-radius: 10px;  /* 圆角滑块 */
+            /* 去掉任何可能的箭头/按钮伪类 —— 用 border 和背景色盖掉 */
+            border: none;         
+        }
+
+        /* 4. 滑块悬停效果 —— 稍微变色，提升交互 */
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5f6368;  /* 悬停时颜色加深 */
+        }
+
+        /* 5. 彻底移除滚动条两端的箭头按钮 (WebKit) */
+        ::-webkit-scrollbar-button {
+            display: none;        /* 隐藏上下/左右箭头按钮 */
+            width: 0;
+            height: 0;
+        }
+
+        /* 6. 兼容旧版 WebKit 的按钮伪类 (确保无箭头) */
+        ::-webkit-scrollbar-button:vertical:start:decrement,
+        ::-webkit-scrollbar-button:vertical:end:increment,
+        ::-webkit-scrollbar-button:horizontal:start:decrement,
+        ::-webkit-scrollbar-button:horizontal:end:increment {
+            display: none;
+            width: 0;
+            height: 0;
+        }
+
+        /* ---------- 针对 Firefox ---------- */
+        /* Firefox 仅支持 scrollbar-width 和 scrollbar-color，去箭头需将宽度设为 thin 或 auto，但箭头通常无法完全移除，这里使用 thin 变细并变色 */
+        * {
+            scrollbar-width: thin;          /* 变细：thin / auto / none，这里选 thin (细) */
+            scrollbar-color: #2c3038 transparent; /* 滑块颜色 轨道颜色 */
+        }
+
+        /* 可选：针对 Firefox 悬停效果无法直接定制，但保留基础变色 */
+
+        /* ---------- 页面基础样式 (仅用于展示效果，非滚动条美化核心) ---------- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
       :root {
         --bg: #08090c;
         --panel: #101218;
@@ -645,7 +703,7 @@
         position: relative;
         display: flex;
         flex-direction: column;
-        grid-column: span 3;
+        grid-column: span 2;
         min-width: 0;
         border: 1px solid var(--line);
         border-radius: var(--radius);
@@ -657,10 +715,6 @@
         transition: transform 0.45s var(--ease), border-color 0.35s var(--ease),
           box-shadow 0.35s var(--ease);
         will-change: transform;
-      }
-
-      .card--sm {
-        grid-column: span 2;
       }
 
       /* 光标位置的高光，靠 JS 写 --mx / --my */
@@ -700,10 +754,6 @@
         background: radial-gradient(120% 90% at 50% 0%, #171a22, #0c0e13);
         overflow: hidden;
         transition: transform 0.5s var(--ease);
-      }
-
-      .card--sm .prev {
-        height: 150px;
       }
 
       /* 悬停时里面的迷你界面轻轻放大一点，配合倾斜有纵深感 */
@@ -920,25 +970,6 @@
         }
       }
 
-      /* 组件库：六个色块 */
-      .swatches {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
-      }
-
-      .swatches i {
-        height: 26px;
-        border-radius: 6px;
-        border: 1px solid var(--line);
-        background: #151922;
-      }
-
-      .swatches i.on {
-        border-color: rgb(91 140 255 / 50%);
-        background: linear-gradient(180deg, rgb(91 140 255 / 20%), transparent);
-      }
-
       .card-body {
         display: flex;
         flex-direction: column;
@@ -1054,13 +1085,8 @@
           grid-template-columns: repeat(2, 1fr);
         }
 
-        .card,
-        .card--sm {
+        .card {
           grid-column: span 1;
-        }
-
-        .card--sm .prev {
-          height: 176px;
         }
       }
 
@@ -1083,10 +1109,6 @@
 
         .grid-cards {
           grid-template-columns: 1fr;
-        }
-
-        .card--sm .prev {
-          height: 150px;
         }
 
         .scroll-hint {
@@ -1230,60 +1252,20 @@
           preview: 'chat',
         },
         {
-          name: 'writepad',
-          kind: 'AI 写作台',
-          desc: '先列大纲，再一段一段写，哪段不满意就单独重写那段。',
-          tags: ['Vue 3', '富文本'],
+          name: 'agentFlow',
+          kind: '智能体工作流',
+          desc: '丢一个任务，它自己调工具、跑步骤，每一步都摊开给你看；写操作之前要你点头。',
+          tags: ['Vue 3', '工具调用'],
           state: 'doing',
-          preview: 'write',
+          preview: 'flow',
         },
         {
           name: 'ragInsight',
           kind: '知识库问答',
-          desc: '丢几份文档进去，回答里标出依据来自第几段。',
+          desc: '传几份文档进去，回答里标出依据在第几段，找不到依据就直说。',
           tags: ['Vue 3', '检索'],
           state: 'plan',
           preview: 'rag',
-        },
-        {
-          name: 'flowAgent',
-          kind: '智能体工作流',
-          desc: '把任务拖成一张图，节点按顺序跑，状态实时回填。',
-          tags: ['Vue 3', '画布'],
-          state: 'plan',
-          preview: 'flow',
-        },
-        {
-          name: 'vueAiKit',
-          kind: 'AI 组件库',
-          desc: '把上面几个重复的部分抽成组件和 composable。',
-          tags: ['Vue 3', '组件库'],
-          state: 'plan',
-          preview: 'kit',
-        },
-        {
-          name: 'vueAiKit',
-          kind: 'AI 组件库',
-          desc: '把上面几个重复的部分抽成组件和 composable。',
-          tags: ['Vue 3', '组件库'],
-          state: 'plan',
-          preview: 'kit',
-        },
-        {
-          name: 'vueAiKit',
-          kind: 'AI 组件库',
-          desc: '把上面几个重复的部分抽成组件和 composable。',
-          tags: ['Vue 3', '组件库'],
-          state: 'plan',
-          preview: 'kit',
-        },
-        {
-          name: 'vueAiKit',
-          kind: 'AI 组件库',
-          desc: '把上面几个重复的部分抽成组件和 composable。',
-          tags: ['Vue 3', '组件库'],
-          state: 'plan',
-          preview: 'kit',
         },
       ]
 
@@ -1293,13 +1275,6 @@
           <div class="prev-body">
             <span class="bub me">帮我把这份 JSON 转成表格</span>
             <span class="bub ai">好的，按字段拆成几列<i class="caret"></i></span>
-            <i class="ln a"></i><i class="ln b"></i><i class="ln c"></i>
-          </div>`,
-        write: `
-          <div class="prev-bar"><b></b><b></b><b></b><span>writepad</span></div>
-          <div class="prev-body">
-            <span class="bub me">写一篇周报</span>
-            <i class="ln" style="width: 74%; height: 8px; background: #26303f"></i>
             <i class="ln a"></i><i class="ln b"></i><i class="ln c"></i>
           </div>`,
         rag: `
@@ -1320,14 +1295,6 @@
           <div class="prev-body" style="margin-top: 14px">
             <i class="ln a"></i><i class="ln c"></i>
           </div>`,
-        kit: `
-          <div class="prev-bar"><b></b><b></b><b></b><span>vueAiKit</span></div>
-          <div class="swatches">
-            <i class="on"></i><i></i><i></i><i></i><i class="on"></i><i></i>
-          </div>
-          <div class="prev-body" style="margin-top: 12px">
-            <i class="ln b"></i><i class="ln c"></i>
-          </div>`,
       }
 
       const STATE = {
@@ -1346,7 +1313,7 @@
       DEMOS.forEach((d, i) => {
         const live = d.state === 'live'
         const el = document.createElement(live ? 'a' : 'div')
-        el.className = `card ${live ? 'is-live' : 'is-soon'}${i > 1 ? ' card--sm' : ''}`
+        el.className = `card ${live ? 'is-live' : 'is-soon'}`
         el.dataset.reveal = ''
         el.style.setProperty('--d', (i * 0.07).toFixed(2) + 's')
         if (live) el.href = d.href
