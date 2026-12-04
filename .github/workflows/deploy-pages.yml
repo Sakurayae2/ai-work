@@ -20,9 +20,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: demo01-流式对话工作台
     steps:
       - uses: actions/checkout@v4
 
@@ -34,19 +31,30 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: demo01-流式对话工作台/pnpm-lock.yaml
+          cache-dependency-path: |
+            demo01-流式对话工作台/pnpm-lock.yaml
+            demo02-智能体工作流/pnpm-lock.yaml
+            demo03-知识库问答/pnpm-lock.yaml
 
+      # 三个 demo 各自独立装依赖（各有自己的 lockfile）
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: |
+          for d in demo01-流式对话工作台 demo02-智能体工作流 demo03-知识库问答; do
+            echo "::group::install $d"
+            (cd "$d" && pnpm install --frozen-lockfile)
+            echo "::endgroup::"
+          done
 
-      - name: 单测（148 个）
-        run: pnpm exec vitest run
+      # 148 + 53 + 74 个单测，外加三个 demo 的类型检查；任一红就不发布
+      - name: 单测 + 类型检查
+        run: |
+          for d in demo01-流式对话工作台 demo02-智能体工作流 demo03-知识库问答; do
+            echo "::group::$d"
+            (cd "$d" && pnpm exec vitest run && pnpm exec vue-tsc --noEmit)
+            echo "::endgroup::"
+          done
 
-      - name: 类型检查
-        run: pnpm exec vue-tsc --noEmit
-
-      - name: 构建整站（首页 + /d1/）
-        working-directory: ${{ github.workspace }}
+      - name: 构建整站（首页 + /d1/ /d2/ /d3/）
         run: node scripts/build-site.mjs
 
       # enablement: true 让这个 action 顺手把 Pages 打开成 GitHub Actions 源，

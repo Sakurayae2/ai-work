@@ -8,7 +8,8 @@
  *   shots/            ← 首页展示用的截图
  *   d1/index.html     ← 流式对话工作台（vite build 产物，base 用相对路径）
  *   d2/index.html     ← 智能体工作流
- *   d1|d2/assets/*    ← 哈希过的 js/css
+ *   d3/index.html     ← 知识库问答
+ *   d1|d2|d3/assets/* ← 哈希过的 js/css
  *   .nojekyll         ← 别让 GitHub Pages 走 Jekyll（否则下划线开头的目录会被吃掉）
  *
  * 为什么 demo 用 `--base=./` 而不是 `/ai-work/d1/`：
@@ -39,6 +40,7 @@ const outDir = join(root, 'dist-site')
 const DEMOS = [
   { key: 'd1', dir: join(root, 'demo01-流式对话工作台') },
   { key: 'd2', dir: join(root, 'demo02-智能体工作流') },
+  { key: 'd3', dir: join(root, 'demo03-知识库问答') },
 ]
 
 function step(message) {
